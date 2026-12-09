@@ -126,7 +126,7 @@ dependencies {
     implementation group: 'org.springframework.boot', name: 'spring-boot-starter-validation'
     implementation group: 'org.springframework.boot', name: 'spring-boot-starter-flyway'
 
-    implementation group: 'org.apache.commons', name: 'commons-lang3', version: '3.21.0'
+    implementation group: 'org.apache.commons', name: 'commons-lang3', version: '3.22.0'
 
     implementation group: 'org.postgresql', name: 'postgresql', version: versions.postgresql
 
