@@ -3,6 +3,7 @@ package uk.gov.hmcts.dm.service;
 import com.google.common.util.concurrent.SimpleTimeLimiter;
 import org.apache.tika.exception.AccessPermissionException;
 import org.apache.tika.exception.EncryptedDocumentException;
+import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
 import org.apache.tika.parser.AutoDetectParser;
 import org.apache.tika.parser.ParseContext;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import org.xml.sax.helpers.DefaultHandler;
 
+import java.io.InputStream;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
@@ -29,8 +31,10 @@ public class PasswordVerifier {
         if (!multipartFile.isEmpty()) {
 
             Callable<Boolean> task = () -> {
-                try {
-                    new AutoDetectParser().parse(multipartFile.getInputStream(),
+                try (InputStream inputStream = multipartFile.getInputStream();
+                    TikaInputStream tikaInputStream = TikaInputStream.get(inputStream)) {
+
+                    new AutoDetectParser().parse(tikaInputStream,
                             new DefaultHandler(), new Metadata(), new ParseContext());
                     return true;
                 } catch (EncryptedDocumentException | AccessPermissionException e) {
