@@ -206,7 +206,7 @@ dependencies {
     integrationTestImplementation sourceSets.test.runtimeClasspath
 
 
-    implementation group: 'org.springdoc', name: 'springdoc-openapi-starter-webmvc-ui', version: '3.1.1'
+    implementation group: 'org.springdoc', name: 'springdoc-openapi-starter-webmvc-ui', version: '3.2.1'
 }
 
 dependencyManagement {
