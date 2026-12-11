@@ -43,7 +43,7 @@ public class FileSizeVerifier {
 
         try (InputStream inputStream = multipartFile.getInputStream();
              TikaInputStream tikaInputStream = TikaInputStream.get(inputStream)) {
-            long fileSizeInBytes = tikaInputStream.getLength();
+            long fileSizeInBytes = multipartFile.getSize();
 
             Metadata metadata = new Metadata();
             if (multipartFile.getOriginalFilename() != null) {
