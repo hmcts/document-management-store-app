@@ -90,7 +90,7 @@ tasks.withType(JavaCompile).configureEach {
 def versions = [
     ehcache            : '3.12.0',
     postgresql         : '42.7.15',
-    serenity           : '5.4.2',
+    serenity           : '5.4.3',
     logging            : '8.0.0',
     pact_version       : '4.7.7',
     shedlock           : '7.11.0',
