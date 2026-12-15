@@ -4,13 +4,14 @@ provider "azurerm" {
       prevent_deletion_if_contains_resources = false
     }
   }
+  resource_provider_registrations = "none"
 }
 
 provider "azurerm" {
   features {}
-  skip_provider_registration = true
-  alias                      = "cft_vnet"
-  subscription_id            = var.aks_subscription_id
+  resource_provider_registrations = "none"
+  alias                           = "cft_vnet"
+  subscription_id                 = var.aks_subscription_id
 }
 
 locals {
@@ -39,9 +40,14 @@ locals {
   vaultName           = (var.env == "preview" || var.env == "spreview") ? local.previewVaultName : local.nonPreviewVaultName
 }
 
+data "azurerm_storage_account" "dm_store_storageaccount" {
+  name                = local.storageAccountNameDM
+  resource_group_name = local.sharedResourceGroup
+}
+
 resource "azurerm_storage_container" "document_container" {
   name                  = "${local.app_full_name}-docstore-${var.env}"
-  storage_account_name  = local.storageAccountNameDM
+  storage_account_id    = data.azurerm_storage_account.dm_store_storageaccount.id
   container_access_type = "private"
 }
 
@@ -86,6 +92,22 @@ resource "azurerm_key_vault_secret" "secondary_connection_string" {
 data "azurerm_key_vault" "shared_key_vault" {
   name                = "rpa-${var.env}"
   resource_group_name = "rpa-${var.env}"
+}
+
+data "azurerm_key_vault" "s2s_vault" {
+  name                = "s2s-${local.local_env}"
+  resource_group_name = "rpe-service-auth-provider-${local.local_env}"
+}
+
+data "azurerm_key_vault_secret" "s2s_key" {
+  name         = "microservicekey-dm-store"
+  key_vault_id = data.azurerm_key_vault.s2s_vault.id
+}
+
+resource "azurerm_key_vault_secret" "dm_s2s_key" {
+  name         = "microservicekey-dm-store"
+  value        = data.azurerm_key_vault_secret.s2s_key.value
+  key_vault_id = data.azurerm_key_vault.dm_shared_vault.id
 }
 
 # Load AppInsights key from rpa vault
@@ -146,18 +168,18 @@ module "db-v15" {
   providers = {
     azurerm.postgres_network = azurerm.cft_vnet
   }
-  source                      = "git@github.com:hmcts/terraform-module-postgresql-flexible?ref=master"
-  env                         = var.env
-  product                     = var.product
-  component                   = var.component
-  common_tags                 = var.common_tags
-  name                        = local.db_name
-  pgsql_version               = "15"
-  admin_user_object_id        = var.jenkins_AAD_objectId
-  business_area               = "CFT"
-  action_group_name           = join("-", [local.db_name, var.action_group_name, var.env])
-  email_address_key           = var.email_address_key
-  email_address_key_vault_id  = data.azurerm_key_vault.dm_shared_vault.id
+  source                     = "git@github.com:hmcts/terraform-module-postgresql-flexible"
+  env                        = var.env
+  product                    = var.product
+  component                  = var.component
+  common_tags                = var.common_tags
+  name                       = local.db_name
+  pgsql_version              = "15"
+  admin_user_object_id       = var.jenkins_AAD_objectId
+  business_area              = "CFT"
+  action_group_name          = join("-", [local.db_name, var.action_group_name, var.env])
+  email_address_key          = var.email_address_key
+  email_address_key_vault_id = data.azurerm_key_vault.dm_shared_vault.id
   # The original subnet is full, this is required to use the new subnet for new databases
   subnet_suffix = "expanded"
   pgsql_databases = [
@@ -175,4 +197,5 @@ module "db-v15" {
   pgsql_sku                      = var.pgsql_sku
   pgsql_storage_mb               = var.pgsql_storage_mb
   force_user_permissions_trigger = "1"
+  auto_grow_enabled              = var.auto_grow_enabled
 }

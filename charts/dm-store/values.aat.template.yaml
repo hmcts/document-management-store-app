@@ -1,9 +1,15 @@
 java:
   image: ${IMAGE_NAME}
   ingressHost: ${SERVICE_FQDN}
+  devmemoryLimits: "4Gi"
+  devmemoryRequests: '2Gi'
+  devcpuRequests: "1000m"
+  devcpuLimits: "2000m"
   environment:
     REFORM_ENVIRONMENT: aat
     PACKAGES_ENVIRONMENT: aat
     TASK_ENV: documentTaskLock-aat-staging
     DOCUMENT_METADATA_UPDATE_MILLISECONDS: 1000
     DOCUMENT_DELETE_TASK_CRON: 0 1 * * * *
+    DM_S2S_SERVICE_NAME: dm_store
+    ENABLE_DELETE_METADATA_FOR_DOCUMENT: true

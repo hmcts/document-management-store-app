@@ -1,7 +1,5 @@
 package uk.gov.hmcts.dm.functional;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.collect.ImmutableMap;
 import com.warrenstrange.googleauth.GoogleAuthenticator;
 import io.restassured.RestAssured;
@@ -10,8 +8,9 @@ import org.hamcrest.CoreMatchers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -40,13 +39,8 @@ public class AuthTokenProvider {
         this.ccdCaseDisposerS2sSecret = ccdCaseDisposerS2sSecret;
     }
 
-    public AuthTokens getTokens(String email, String password) {
-        String userToken = findUserToken(email, password);
-        return new AuthTokens(userToken, "");
-    }
-
     public void createIdamUser(String email, String password, Optional<String> maybeRole)
-        throws JsonProcessingException {
+        throws JacksonException {
         ImmutableMap<String, Object> body = ImmutableMap.of("email", email,
                 "forename", "test",
                 "surname", "test",
@@ -56,7 +50,7 @@ public class AuthTokenProvider {
 
         RestAssured
                 .given().log().all().baseUri(idamUserBaseUrl)
-                .body(new ObjectMapper().writeValueAsBytes(body))
+                .body(JsonMapper.builder().build().writeValueAsBytes(body))
                 .contentType("application/json")
                 .post("testing-support/accounts")
                 .then()
@@ -82,7 +76,7 @@ public class AuthTokenProvider {
 
         return BEARER_PREFIX + response
             .getBody()
-            .print();
+            .asString();
     }
 
     public String findCcdCaseDisposerServiceToken() {
@@ -104,17 +98,7 @@ public class AuthTokenProvider {
 
         return BEARER_PREFIX + response
             .getBody()
-            .print();
-    }
-
-    private String findUserToken(String email, String password) {
-        final String encoded = Base64.getEncoder().encodeToString((email + ":" + password).getBytes());
-        final Response authorization = RestAssured.given().baseUri(idamUserBaseUrl)
-                .header("Authorization", "Basic " + encoded)
-                .post("oauth2/authorize");
-        authorization.then().statusCode(200);
-        final Map<String, String> userResponse = authorization.andReturn().as(Map.class);
-        return userResponse.get("access-token");
+            .asString();
     }
 
     public int findUserId(String userToken) {

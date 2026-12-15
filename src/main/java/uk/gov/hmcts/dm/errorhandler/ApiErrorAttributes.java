@@ -3,9 +3,8 @@ package uk.gov.hmcts.dm.errorhandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.error.ErrorAttributeOptions;
-import org.springframework.boot.web.servlet.error.DefaultErrorAttributes;
+import org.springframework.boot.webmvc.error.DefaultErrorAttributes;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.FieldError;
 import org.springframework.web.context.request.WebRequest;
@@ -25,11 +24,12 @@ public class ApiErrorAttributes extends DefaultErrorAttributes {
 
     private static final Logger log = LoggerFactory.getLogger(ApiErrorAttributes.class);
 
-    @Value("${errors.globalIncludeStackTrace}")
-    private boolean globalIncludeStackTrace = true;
+    private ExceptionStatusCodeAndMessageResolver exceptionStatusCodeAndMessageResolver;
 
     @Autowired
-    private ExceptionStatusCodeAndMessageResolver exceptionStatusCodeAndMessageResolver;
+    public ApiErrorAttributes(ExceptionStatusCodeAndMessageResolver exceptionStatusCodeAndMessageResolver) {
+        this.exceptionStatusCodeAndMessageResolver = exceptionStatusCodeAndMessageResolver;
+    }
 
     @Override
     public Map<String, Object> getErrorAttributes(WebRequest webRequest, ErrorAttributeOptions options) {
@@ -56,10 +56,7 @@ public class ApiErrorAttributes extends DefaultErrorAttributes {
             log.error(throwable.getMessage(), throwable);
         }
 
-        if (!globalIncludeStackTrace) {
-            errorAttributes.remove("exception");
-        }
-
+        errorAttributes.remove("exception");
         errorAttributes.remove("trace");
         errorAttributes.remove("message");
 

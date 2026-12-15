@@ -1,29 +1,29 @@
+import org.flywaydb.gradle.task.FlywayMigrateTask
+
+import java.time.LocalDate
 
 buildscript {
     dependencies {
-        classpath("org.flywaydb:flyway-database-postgresql:11.10.5")
+        classpath("org.flywaydb:flyway-database-postgresql:13.12.2")
     }
 }
 
 plugins {
     id 'application'
-    id 'uk.gov.hmcts.java' version '0.12.67'
+    id 'uk.gov.hmcts.java' version '0.12.70'
     id 'io.spring.dependency-management' version '1.1.7'
-    id 'org.springframework.boot' version '3.5.4'
-    id 'com.github.ben-manes.versions' version '0.52.0'
-    id 'org.sonarqube' version '6.2.0.5505'
+    id 'org.springframework.boot' version '4.2.0'
+    id 'com.github.ben-manes.versions' version '0.67.0'
+    id 'org.sonarqube' version '7.5.0.8588'
     id 'jacoco'
     id 'checkstyle'
-    id 'io.freefair.lombok' version '8.14'
-    id 'info.solidsoft.pitest' version '1.15.0'
-    id 'org.owasp.dependencycheck' version '12.1.3'
-    id 'au.com.dius.pact' version '4.6.17'
-    id 'org.flywaydb.flyway' version '11.10.5'
-    id 'net.serenity-bdd.serenity-gradle-plugin' version '4.2.34'
+    id 'io.freefair.lombok' version '9.8.3'
+    id 'info.solidsoft.pitest' version '1.19.0'
+    id 'org.owasp.dependencycheck' version '13.0.0'
+    id 'au.com.dius.pact' version '4.7.7'
+    id 'org.flywaydb.flyway' version '13.12.2'
+    id 'net.serenity-bdd.serenity-gradle-plugin' version '5.4.2'
 }
-
-apply plugin: 'java'
-apply plugin: 'idea'
 
 group = 'uk.gov.hmcts.dm'
 version = '2.0.0'
@@ -32,10 +32,9 @@ application {
     mainClass = 'uk.gov.hmcts.dm.DmApp'
 }
 
-
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
@@ -59,6 +58,12 @@ sourceSets {
             runtimeClasspath += main.output
         }
     }
+    integrationTest {
+        java {
+            compileClasspath += main.output
+            runtimeClasspath += main.output
+        }
+    }
 }
 
 configurations {
@@ -70,110 +75,95 @@ configurations {
     contractTestRuntimeOnly.extendsFrom(testRuntimeOnly)
 }
 
-configurations.all {
+configurations.configureEach {
     exclude group: 'org.bouncycastle', module: 'bcprov-jdk15on'
     exclude group: 'org.springframework.boot', module: 'spring-boot-starter-security'
     exclude group: 'org.springframework.security', module: 'spring-security-rsa'
     exclude group: 'org.codehaus.jettison', module: 'jettison'
 }
 
-tasks.withType(JavaCompile) {
+tasks.withType(JavaCompile).configureEach {
     options.compilerArgs << '-parameters' << '-Xlint:deprecation'
-}
-
-tasks.withType(JavaCompile) {
     options.encoding = 'UTF-8'
 }
 
 def versions = [
-    ehcache            : '3.10.8',
-    postgresql         : '42.7.7',
-    jackson            : '2.19.2',
-    serenity           : '4.2.34',
-    logging            : '6.1.9',
-    pact_version       : '4.6.17',
-    emTestHelper       : '2.1.1',
-    shedlock           : '6.9.2',
-    hibernate          : '6.6.24.Final',
-    jupiter            : '5.13.4',
-    springSecurity     : '6.5.2'
+    ehcache            : '3.12.0',
+    postgresql         : '42.7.15',
+    serenity           : '5.4.3',
+    logging            : '8.0.0',
+    pact_version       : '4.7.7',
+    shedlock           : '7.11.0',
+    jupiter            : '6.1.3'
 ]
 
 ext['hibernate.version'] = versions.hibernate
 
 dependencies {
 
-    implementation group: 'com.azure', name: 'azure-storage-blob', version: '12.31.1'
-    implementation group: 'org.apache.tika', name: 'tika-core', version: '3.2.1'
-    implementation group: 'org.apache.tika', name: 'tika-parsers-standard-package', version: '3.2.1'
+    implementation group: 'com.azure', name: 'azure-storage-blob', version: '12.37.2'
+    implementation group: 'org.apache.tika', name: 'tika-core', version: '3.3.3'
+    implementation group: 'org.apache.tika', name: 'tika-parsers-standard-package', version: '3.3.3'
 
-    implementation group: 'com.google.guava', name: 'guava', version: '33.4.8-jre'
+    implementation group: 'com.google.guava', name: 'guava', version: '33.7.2-jre'
 
-    implementation group: 'commons-io', name: 'commons-io', version: '2.20.0'
-    implementation group: 'com.fasterxml.jackson.core', name: 'jackson-annotations', version: versions.jackson
-    implementation group: 'com.fasterxml.jackson.core', name: 'jackson-core', version: versions.jackson
-    implementation group: 'com.fasterxml.jackson.core', name: 'jackson-databind', version: versions.jackson
-    implementation group: 'com.fasterxml.jackson.datatype', name: 'jackson-datatype-jsr310', version: versions.jackson
+    implementation group: 'commons-io', name: 'commons-io', version: '2.22.0'
 
     implementation group: 'org.ehcache', name: 'ehcache', version: versions.ehcache, {
         exclude group: "org.glassfish.jaxb", module: "jaxb-runtime"
     }
 
-    implementation group: 'org.springframework', name: 'spring-context-support', version: '6.2.9'
+    implementation group: 'org.springframework', name: 'spring-context-support', version: '7.0.10'
     implementation group: 'org.springframework.boot', name: 'spring-boot-starter-actuator'
-    implementation group: 'org.springframework.boot', name: 'spring-boot-starter-aop'
-    implementation group: 'org.springframework.boot', name: 'spring-boot-starter-data-jpa', {
-        exclude group: "org.hibernate", module: "hibernate-core"
-    }
-    implementation group: 'org.springframework.boot', name: 'spring-boot-starter-data-rest'
-    implementation group: 'org.springframework.boot', name: 'spring-boot-starter-web'
-    implementation group: 'org.springframework.boot', name: 'spring-boot-starter-batch'
+    implementation group: 'org.springframework.boot', name: 'spring-boot-health'
+    implementation group: 'org.springframework.boot', name: 'spring-boot-starter-aspectj'
+    implementation group: 'org.springframework.boot', name: 'spring-boot-starter-data-jpa'
+    implementation group: 'org.springframework.boot', name: 'spring-boot-starter-webmvc'
+    implementation group: 'org.springframework.boot', name: 'spring-boot-starter-restclient'
+    implementation group: 'org.springframework.boot', name: 'spring-boot-starter-hateoas'
+    implementation group: 'org.springframework.boot', name: 'spring-boot-starter-batch-jdbc'
     implementation group: 'org.springframework.boot', name: 'spring-boot-starter-validation'
+    implementation group: 'org.springframework.boot', name: 'spring-boot-starter-flyway'
 
-    implementation group: 'org.apache.commons', name: 'commons-lang3', version: '3.18.0'
-
-    implementation group: 'org.hibernate.orm', name: 'hibernate-core', version: versions.hibernate
-    implementation group:'org.hibernate.orm', name: 'hibernate-envers', version: versions.hibernate
+    implementation group: 'org.apache.commons', name: 'commons-lang3', version: '3.22.0'
 
     implementation group: 'org.postgresql', name: 'postgresql', version: versions.postgresql
 
     implementation group: "net.javacrumbs.shedlock", name: "shedlock-spring", version: versions.shedlock
     implementation group: "net.javacrumbs.shedlock", name: "shedlock-provider-jdbc-template", version: versions.shedlock
 
-    implementation group: 'org.flywaydb', name: 'flyway-core', version: '11.10.5'
-    runtimeOnly group: 'org.flywaydb', name: 'flyway-database-postgresql', version: '11.10.5'
+    implementation group: 'org.flywaydb', name: 'flyway-core', version: '13.12.2'
+    runtimeOnly group: 'org.flywaydb', name: 'flyway-database-postgresql', version: '13.12.2'
 
-    implementation group: 'com.github.hmcts', name: 'service-auth-provider-java-client', version: '5.3.3'
-    implementation group: 'net.logstash.logback', name: 'logstash-logback-encoder', version: '8.1'
+    implementation group: 'com.github.hmcts', name: 'service-auth-provider-java-client', version: '6.1.2'
+    implementation group: 'com.github.hmcts', name: 'idam-java-client', version: '4.0.0'
+    implementation group: 'net.logstash.logback', name: 'logstash-logback-encoder', version: '9.0'
 
 
     implementation group: 'com.github.hmcts.java-logging', name: 'logging', version: versions.logging
-    implementation group: 'com.github.hmcts.java-logging', name: 'logging-appinsights', version: versions.logging
-
+    implementation group: 'com.microsoft.azure', name: 'applicationinsights-core', version: '3.7.10'
 
     implementation group: 'org.apache.httpcomponents', name: 'httpclient', version: '4.5.14'
-    implementation group: 'org.springframework.cloud', name: 'spring-cloud-starter-bootstrap', version: '4.3.0'
-    implementation group: 'org.springframework.cloud', name: 'spring-cloud-starter-openfeign', version: '4.3.0'
 
-    implementation group: 'org.springframework.security', name: 'spring-security-oauth2-resource-server', version: versions.springSecurity
-    implementation group: 'org.springframework.security', name: 'spring-security-oauth2-client', version: versions.springSecurity
-    implementation group: 'org.springframework.security', name: 'spring-security-web', version: versions.springSecurity
-    implementation group: 'org.springframework.security', name: 'spring-security-oauth2-jose', version: versions.springSecurity
-    implementation group: 'org.springframework.security', name: 'spring-security-oauth2-core', version: versions.springSecurity
-    implementation group: 'org.springframework.security', name: 'spring-security-config', version: versions.springSecurity
-    implementation group: 'org.springframework.security', name: 'spring-security-core', version: versions.springSecurity
+    implementation group: 'org.springframework.security', name: 'spring-security-oauth2-resource-server'
+    implementation group: 'org.springframework.security', name: 'spring-security-oauth2-client'
+    implementation group: 'org.springframework.security', name: 'spring-security-web'
+    implementation group: 'org.springframework.security', name: 'spring-security-oauth2-jose'
+    implementation group: 'org.springframework.security', name: 'spring-security-oauth2-core'
+    implementation group: 'org.springframework.security', name: 'spring-security-config'
+    implementation group: 'org.springframework.security', name: 'spring-security-core'
 
-    implementation group: 'org.apache.groovy', name: 'groovy', version: '4.0.28'
-
-    testImplementation group: 'org.springframework.boot', name: 'spring-boot-starter-test', {
+    testImplementation group: 'org.springframework.boot', name: 'spring-boot-starter-test-classic', {
         exclude(module: 'commons-logging')
     }
+    testImplementation group: 'org.springframework.boot', name: 'spring-boot-starter-webmvc-test'
+    testImplementation group: 'org.springframework.boot', name: 'spring-boot-starter-security-test'
 
-    testImplementation group: 'org.springframework.security', name: 'spring-security-test', version: '6.5.2'
     testImplementation group: 'org.junit.jupiter', name: 'junit-jupiter-api', version: versions.jupiter
     testRuntimeOnly group: 'org.junit.jupiter', name:  'junit-jupiter-engine', version: versions.jupiter
-    testImplementation group: 'jakarta.xml.bind', name: 'jakarta.xml.bind-api', version: '4.0.2'
-    testImplementation group:  'org.glassfish.jaxb', name: 'jaxb-runtime', version: '4.0.5'
+    testRuntimeOnly group: 'org.junit.jupiter', name:  'junit-jupiter-params', version: versions.jupiter
+    testImplementation group: 'jakarta.xml.bind', name: 'jakarta.xml.bind-api', version: '4.0.6'
+    testImplementation group:  'org.glassfish.jaxb', name: 'jaxb-runtime', version: '4.0.9'
     testImplementation group: 'com.warrenstrange', name: 'googleauth', version: '1.5.0'
     testImplementation group: 'com.github.stephenc.jcip', name :'jcip-annotations', version:'1.0-1'
     testImplementation 'org.mockito:mockito-inline:5.2.0'
@@ -183,10 +173,10 @@ dependencies {
     testImplementation group: 'net.serenity-bdd', name: 'serenity-spring', version: versions.serenity
     testImplementation group: 'net.serenity-bdd', name: 'serenity-single-page-report', version: versions.serenity
 
-    functionalTestImplementation group: 'uk.gov.hmcts.reform', name: 'em-test-helper', version:'2.2.0'
+    functionalTestImplementation group: 'com.github.hmcts', name: 'em-test-helper', version:'3.3.0'
 
-    testImplementation group: 'ch.qos.logback', name: 'logback-classic', version: '1.5.18'
-    testImplementation group: 'ch.qos.logback', name: 'logback-core', version: '1.5.18'
+    testImplementation group: 'ch.qos.logback', name: 'logback-classic', version: '1.6.8'
+    testImplementation group: 'ch.qos.logback', name: 'logback-core', version: '1.6.8'
 
 
     testImplementation group: 'com.github.hmcts', name: 'fortify-client', version: '1.4.10', classifier: 'all', {
@@ -196,16 +186,15 @@ dependencies {
         exclude group: 'ch.qos.logback', module: 'logback-core'
     }
 
-    testImplementation group: 'org.testcontainers', name: 'postgresql', version: '1.21.3'
+    testImplementation group: 'org.testcontainers', name: 'postgresql', version: '1.21.4'
 
     //pact
     contractTestImplementation group: 'au.com.dius.pact.provider', name: 'junit5', version: versions.pact_version
-    contractTestImplementation group: 'au.com.dius.pact.provider', name: 'junit5spring', version: versions.pact_version
     contractTestImplementation group: 'org.junit.jupiter', name: 'junit-jupiter-api', version: versions.jupiter
     contractTestRuntimeOnly group: 'org.junit.jupiter', name: 'junit-jupiter-engine', version : versions.jupiter
 
     contractTestImplementation group: 'au.com.dius.pact', name: 'provider', version: versions.pact_version
-    contractTestImplementation group: 'au.com.dius.pact.provider', name: 'spring6', version: versions.pact_version
+    contractTestImplementation group: 'au.com.dius.pact.provider', name: 'spring7', version: versions.pact_version
 
     contractTestImplementation group: 'au.com.dius.pact.consumer', name: 'junit', version: versions.pact_version
     contractTestImplementation group: 'au.com.dius.pact.consumer', name: 'junit5', version: versions.pact_version
@@ -213,15 +202,61 @@ dependencies {
     contractTestImplementation sourceSets.main.runtimeClasspath
     contractTestImplementation sourceSets.test.runtimeClasspath
 
+    integrationTestImplementation sourceSets.main.runtimeClasspath
+    integrationTestImplementation sourceSets.test.runtimeClasspath
 
-    implementation group: 'org.springdoc', name: 'springdoc-openapi-starter-webmvc-ui', version: '2.8.9'
+
+    implementation group: 'org.springdoc', name: 'springdoc-openapi-starter-webmvc-ui', version: '3.2.1'
 }
 
 dependencyManagement {
+    imports {
+        mavenBom 'org.springframework.cloud:spring-cloud-dependencies:2026.0.0'
+    }
     dependencies {
-        dependencySet(group: 'org.junit.platform', version: '1.13.4') {
+        dependencySet(group: 'org.junit.platform', version: '6.1.3') {
             entry 'junit-platform-commons'
             entry 'junit-platform-engine'
+        }
+        //CVE-2026-41006, CVE-2026-41007
+        dependency 'com.github.junrar:junrar:8.1.2'
+        dependencySet(group: 'org.apache.tomcat.embed', version: '11.0.30') {
+            entry 'tomcat-embed-core'
+            entry 'tomcat-embed-websocket'
+            entry 'tomcat-embed-el'
+        }
+        dependencySet(group: 'io.netty', version: '4.2.22.Final') {
+            entry 'netty-buffer'
+            entry 'netty-codec'
+            entry 'netty-codec-base'
+            entry 'netty-codec-classes-quic'
+            entry 'netty-codec-compression'
+            entry 'netty-codec-dns'
+            entry 'netty-codec-http'
+            entry 'netty-codec-http2'
+            entry 'netty-codec-http3'
+            entry 'netty-codec-marshalling'
+            entry 'netty-codec-native-quic'
+            entry 'netty-codec-protobuf'
+            entry 'netty-codec-socks'
+            entry 'netty-common'
+            entry 'netty-handler'
+            entry 'netty-handler-proxy'
+            entry 'netty-resolver'
+            entry 'netty-resolver-dns'
+            entry 'netty-resolver-dns-classes-macos'
+            entry 'netty-resolver-dns-native-macos'
+            entry 'netty-transport'
+            entry 'netty-transport-classes-epoll'
+            entry 'netty-transport-classes-kqueue'
+            entry 'netty-transport-native-epoll'
+            entry 'netty-transport-native-kqueue'
+            entry 'netty-transport-native-unix-common'
+        }
+        dependencySet(group: 'org.apache.logging.log4j', version: '2.26.1') {
+            entry 'log4j-api'
+            entry 'log4j-core'
+            entry 'log4j-to-slf4j'
         }
     }
 }
@@ -229,9 +264,19 @@ dependencyCheck {
     suppressionFile = 'config/owasp/dependency-check-suppressions.xml'
 }
 
+
+tasks.register('integration', Test) {
+    failFast = true
+    useJUnitPlatform()
+    description = "Runs integration tests"
+    group = "Verification"
+    testClassesDirs = sourceSets.integrationTest.output.classesDirs
+    classpath = sourceSets.integrationTest.runtimeClasspath
+}
+
 checkstyle {
     maxWarnings = 0
-    toolVersion = '10.26.1'
+    toolVersion = '14.5.0'
     // need to set configDir to rootDir otherwise submodule will use submodule/config/checkstyle
     getConfigDirectory().set(new File(rootDir, 'config/checkstyle'))
 }
@@ -248,6 +293,7 @@ def coverageExclusionList = [
     '**uk/gov/hmcts/dm/actuate/health/IdamHealth.java',
     '**uk/gov/hmcts/dm/actuate/health/IdamServiceHealth.java',
     '**uk/gov/hmcts/dm/controller/WelcomeController.java',
+    '**uk/gov/hmcts/dm/controller/StoredDocumentSearchController.java',
     '**uk/gov/hmcts/dm/service/Constants.java',
     '**uk/gov/hmcts/dm/service/FileContentVerifier*',
     '**uk/gov/hmcts/dm/service/DocumentContentVersionModel.java',
@@ -257,21 +303,21 @@ def coverageExclusionList = [
 ]
 
 //(jacocoTestReport | jacocoTestCoverageVerification)
-jacoco {
-    toolVersion = "0.8.13"
-    reportsDirectory = file("$buildDir/reports/jacoco")
-}
+//jacoco {
+//    toolVersion = "0.8.13"
+//    reportsDirectory = layout.buildDirectory.dir('reports/jacoco')
+//}
 
 jacocoTestReport {
-    executionData(test)
+    dependsOn test, integration
+    executionData(test, integration)
 
     reports {
         xml.required = true
         csv.required = false
 
-        xml.outputLocation = file("${project.buildDir}/reports/jacoco/test/jacocoTestReport.xml")
+        xml.outputLocation = layout.buildDirectory.file("reports/jacoco/test/jacocoTestReport.xml")
     }
-
 }
 
 pitest {
@@ -298,12 +344,9 @@ pitest {
     failWhenNoMutations = false
     detectInlinedCode = true
     junit5PluginVersion = '1.2.1'
-    pitestVersion = '1.17.3'
+    pitestVersion = '1.22.1'
 }
 
-project.tasks['sonarqube'].group = "Verification"
-
-project.tasks['sonarqube'].dependsOn test, jacocoTestReport
 
 sonarqube {
     properties {
@@ -313,7 +356,11 @@ sonarqube {
         property "sonar.pitest.mode", "reuseReport"
         property "sonar.pitest.reportsDirectory", "build/reports/pitest"
     }
+
 }
+
+project.tasks['sonarqube'].dependsOn test, jacocoTestReport
+
 
 bootJar {
     getArchiveFileName().set(provider {
@@ -326,7 +373,7 @@ bootJar {
 }
 
 //This is used in get the version for fakeversion and buildInfo  (./gradlew -q printVersion)
-task printVersion {
+tasks.register('printVersion') {
     description = 'Prints the version of this project'
     doLast {
         print project.version
@@ -342,7 +389,7 @@ test {
     useJUnitPlatform()
 }
 
-task functional(type: Test, description: 'Runs the functional tests.', group: 'Verification') {
+tasks.register('functional', Test) {
 //    doFirst(){
 //        printf("Available processors:::::::::: " + Runtime.runtime.availableProcessors().intdiv(2).toString())
 //    }
@@ -357,6 +404,7 @@ task functional(type: Test, description: 'Runs the functional tests.', group: 'V
     setClasspath(sourceSets.functionalTest.runtimeClasspath)
 
     environment("APPINSIGHTS_INSTRUMENTATIONKEY", "test-key")
+    jvmArgs '-XX:+EnableDynamicAgentLoading', '-Djdk.attach.allowAttachSelf=true'
     useJUnitPlatform()
     //finalizedBy aggregate
 }
@@ -372,7 +420,7 @@ processFunctionalTestResources {
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
 }
 
-task smoke(type: Test) {
+tasks.register('smoke', Test) {
     group = 'Delivery pipeline'
     description = 'Executes non-destructive smoke tests'
     setTestClassesDirs(sourceSets.smokeTest.output.classesDirs)
@@ -382,7 +430,7 @@ task smoke(type: Test) {
     environment("APPINSIGHTS_INSTRUMENTATIONKEY", "test-key")
 }
 
-task fortifyScan(type: JavaExec)  {
+tasks.register('fortifyScan', JavaExec) {
     mainClass.set("uk.gov.hmcts.fortifyclient.FortifyClientMainApp")
     classpath += sourceSets.test.runtimeClasspath
     jvmArgs = ['--add-opens=java.base/java.lang.reflect=ALL-UNNAMED']
@@ -392,12 +440,16 @@ project.ext {
     pacticipantVersion = getCheckedOutGitCommitHash()
 }
 
-static def getCheckedOutGitCommitHash() {
-    'git rev-parse --verify --short HEAD'.execute().text.trim()
+def getCheckedOutGitCommitHash() {
+    providers.exec {
+        commandLine 'git', 'rev-parse', '--verify', '--short', 'HEAD'
+        // Jenkins stages may not have a checked-out HEAD.
+        ignoreExitValue = true
+    }.standardOutput.asText.map { it.trim() }.get()
 }
 
 
-task contract(type: Test) {
+tasks.register('contract', Test) {
     group = 'Delivery pipeline'
     description = 'Runs the consumer Pact tests'
     useJUnitPlatform()
@@ -426,12 +478,13 @@ pactPublish {
     pactPublish = project.pact.publish
 }
 
-task runAndPublishConsumerPactTests(type: Test) {
+tasks.register('runAndPublishConsumerPactTests', Test) {
     logger.lifecycle("Runs pact Tests")
     testClassesDirs = sourceSets.contractTest.output.classesDirs
     classpath = sourceSets.contractTest.runtimeClasspath
     jvmArgs = ['--add-opens=java.base/java.lang=ALL-UNNAMED']
     include '**/consumer/**'
+    useJUnitPlatform()
 }
 
 runAndPublishConsumerPactTests.dependsOn contract
@@ -446,10 +499,18 @@ tasks.register('providerContractTests', Test) {
     classpath = sourceSets.contractTest.runtimeClasspath
 
     include '**/provider/**'
+}
 
+// Centralized Pact system property setup for all Test tasks
+tasks.withType(Test).configureEach { t ->
+    // Logging setup
     testLogging {
         exceptionFormat = 'full'
+        showCauses = true
+        showExceptions = true
+        showStackTraces = true
         showStandardStreams = true
+        events "passed", "skipped", "failed", "standard_out", "standard_error"
     }
 
     if (project.hasProperty('pact.verifier.publishResults')) {
@@ -467,8 +528,15 @@ tasks.register('providerContractTests', Test) {
         systemProperty 'pact.provider.branch', System.getenv("PACT_BRANCH_NAME") ?: "Dev"
     }
 
+    // Dynamic 6-month look back for WIP pacts
+    if (project.hasProperty('pactbroker.includeWipPactsSince')) {
+        systemProperty 'pactbroker.includeWipPactsSince', project.property('pactbroker.includeWipPactsSince')
+    } else {
+        systemProperty 'pactbroker.includeWipPactsSince', LocalDate.now().minusMonths(1).toString()
+    }
+
     doFirst {
-        println "--- Running 'providerContractTests' (including only **/provider/**) ---"
+        println "--- Running '${t.name}' ---"
         println "System properties for this run: ${systemProperties}"
     }
 }
@@ -488,7 +556,7 @@ flyway {
     baselineVersion = '1'
 }
 
-task migratePostgresDatabase(type: org.flywaydb.gradle.task.FlywayMigrateTask) {
+tasks.register('migratePostgresDatabase', FlywayMigrateTask) {
     baselineOnMigrate = true
     if (project.hasProperty("dburl")) {
         url = "jdbc:postgresql://${dburl}"

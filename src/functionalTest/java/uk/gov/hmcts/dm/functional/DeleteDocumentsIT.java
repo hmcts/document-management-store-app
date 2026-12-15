@@ -46,7 +46,6 @@ public class DeleteDocumentsIT extends BaseIT {
     public void s2AsAuthenticatedUserICanNotDeleteDocumentsForASpecificCaseThatDoesNotHaveAnyDocuments() {
 
         String caseNo1 = RandomStringUtils.secure().nextNumeric(16);
-
         Map<String, String> map = Map.of(CASE_REF_CONST, caseNo1);
         givenRequest(getCitizen())
             .contentType(ContentType.JSON).body(JsonOutput.toJson(map))

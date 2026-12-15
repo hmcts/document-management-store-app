@@ -22,7 +22,7 @@ properties([
     ])
 ])
 
-@Library("Infrastructure")
+@Library("Infrastructure@2.18.0") _
 
 def type = "java"
 def product = "dm"

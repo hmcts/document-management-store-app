@@ -35,7 +35,8 @@ class InputParamsVerifierTest {
     @Test
     void shouldVerifyRequestParamsConditionsForCaseRef() {
         assertDoesNotThrow(() -> verifyRequestParamsConditions(
-            new DeleteCaseDocumentsCommand(secure().nextNumeric(16))));
+            new DeleteCaseDocumentsCommand(secure().nextNumeric(16)))
+        );
     }
 
     @Test

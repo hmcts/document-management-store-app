@@ -8,21 +8,21 @@ import net.javacrumbs.shedlock.spring.annotation.EnableSchedulerLock;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.batch.core.Job;
-import org.springframework.batch.core.JobParametersBuilder;
-import org.springframework.batch.core.JobParametersInvalidException;
-import org.springframework.batch.core.Step;
 import org.springframework.batch.core.configuration.annotation.EnableBatchProcessing;
+import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.builder.JobBuilder;
+import org.springframework.batch.core.job.parameters.InvalidJobParametersException;
+import org.springframework.batch.core.job.parameters.JobParametersBuilder;
+import org.springframework.batch.core.launch.JobExecutionAlreadyRunningException;
+import org.springframework.batch.core.launch.JobInstanceAlreadyCompleteException;
 import org.springframework.batch.core.launch.JobLauncher;
-import org.springframework.batch.core.repository.JobExecutionAlreadyRunningException;
-import org.springframework.batch.core.repository.JobInstanceAlreadyCompleteException;
+import org.springframework.batch.core.launch.JobRestartException;
 import org.springframework.batch.core.repository.JobRepository;
-import org.springframework.batch.core.repository.JobRestartException;
+import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.step.builder.StepBuilder;
-import org.springframework.batch.item.database.JpaItemWriter;
-import org.springframework.batch.item.database.JpaPagingItemReader;
-import org.springframework.batch.item.database.builder.JpaPagingItemReaderBuilder;
+import org.springframework.batch.infrastructure.item.database.JpaItemWriter;
+import org.springframework.batch.infrastructure.item.database.JpaPagingItemReader;
+import org.springframework.batch.infrastructure.item.database.builder.JpaPagingItemReaderBuilder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -49,24 +49,17 @@ public class BatchConfiguration {
 
     private final Logger log = LoggerFactory.getLogger(BatchConfiguration.class);
 
+    private final JobRepository jobRepository;
 
-    @Autowired
-    private JobRepository jobRepository;
+    private final PlatformTransactionManager transactionManager;
 
-    @Autowired
-    private PlatformTransactionManager transactionManager;
+    private final EntityManagerFactory entityManagerFactory;
 
-    @Autowired
-    private EntityManagerFactory entityManagerFactory;
+    private final JobLauncher jobLauncher;
 
-    @Autowired
-    private JobLauncher jobLauncher;
+    private final DeleteExpiredDocumentsProcessor deleteExpiredDocumentsProcessor;
 
-    @Autowired
-    private DeleteExpiredDocumentsProcessor deleteExpiredDocumentsProcessor;
-
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
+    private final JdbcTemplate jdbcTemplate;
 
     @Value("${spring.batch.historicExecutionsRetentionMilliseconds}")
     private int historicExecutionsRetentionMilliseconds;
@@ -88,11 +81,27 @@ public class BatchConfiguration {
 
     private Random random = new Random();
 
+    @Autowired
+    public BatchConfiguration(
+        JobRepository jobRepository,
+        PlatformTransactionManager transactionManager,
+        EntityManagerFactory entityManagerFactory,
+        JobLauncher jobLauncher,
+        DeleteExpiredDocumentsProcessor deleteExpiredDocumentsProcessor,
+        JdbcTemplate jdbcTemplate) {
+        this.jobRepository = jobRepository;
+        this.transactionManager = transactionManager;
+        this.entityManagerFactory = entityManagerFactory;
+        this.jobLauncher = jobLauncher;
+        this.deleteExpiredDocumentsProcessor = deleteExpiredDocumentsProcessor;
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
 
     @Scheduled(cron = "${spring.batch.document-delete-task-cron}", zone = "Europe/London")
     @SchedulerLock(name = "DeleteDoc_scheduledTask",
         lockAtLeastFor = "PT3M", lockAtMostFor = "PT15M")
-    public void schedule() throws JobParametersInvalidException, JobExecutionAlreadyRunningException,
+    public void schedule() throws InvalidJobParametersException, JobExecutionAlreadyRunningException,
         JobRestartException, JobInstanceAlreadyCompleteException {
         log.info("deleteJob starting");
         jobLauncher
@@ -111,7 +120,7 @@ public class BatchConfiguration {
 
     @Scheduled(fixedDelayString = "${spring.batch.historicExecutionsRetentionMilliseconds}")
     @SchedulerLock(name = "${task.env}-historicExecutionsRetention")
-    public void scheduleCleanup() throws JobParametersInvalidException,
+    public void scheduleCleanup() throws InvalidJobParametersException,
         JobExecutionAlreadyRunningException,
         JobRestartException,
         JobInstanceAlreadyCompleteException {
@@ -122,7 +131,7 @@ public class BatchConfiguration {
             .toJobParameters());
     }
 
-    public JpaPagingItemReader undeletedDocumentsWithTtl() {
+    public JpaPagingItemReader<StoredDocument> undeletedDocumentsWithTtl() {
         return new JpaPagingItemReaderBuilder<StoredDocument>()
             .name("documentTaskReader")
             .entityManagerFactory(entityManagerFactory)
@@ -133,10 +142,8 @@ public class BatchConfiguration {
             .build();
     }
 
-    public JpaItemWriter itemWriter() {
-        JpaItemWriter writer = new JpaItemWriter<StoredDocument>();
-        writer.setEntityManagerFactory(entityManagerFactory);
-        return writer;
+    public JpaItemWriter<StoredDocument> itemWriter() {
+        return new JpaItemWriter<>(entityManagerFactory);
     }
 
     public Job processDocument(Step step1) {
@@ -164,6 +171,7 @@ public class BatchConfiguration {
         taskExecutor.setMaxPoolSize(deleteThreadCount);
         taskExecutor.setQueueCapacity(deleteExecutorQueueCapacity);
         taskExecutor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy() {
+            @Override
             public void rejectedExecution(Runnable r, ThreadPoolExecutor e) {
                 log.info("Delete execution rejected");
                 super.rejectedExecution(r, e);

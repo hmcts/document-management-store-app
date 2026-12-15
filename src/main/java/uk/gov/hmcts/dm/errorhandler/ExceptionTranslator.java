@@ -4,8 +4,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.tomcat.util.http.fileupload.impl.FileSizeLimitExceededException;
 import org.apache.tomcat.util.http.fileupload.impl.SizeLimitExceededException;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.MessageSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -13,7 +13,6 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.lang.Nullable;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -32,9 +31,6 @@ import java.util.stream.Collectors;
 public class ExceptionTranslator extends ResponseEntityExceptionHandler {
 
     MessageSource messageSource;
-
-    @Value("${errors.globalIncludeStackTrace}")
-    private boolean globalIncludeStackTrace;
 
     @Autowired
     public ExceptionTranslator(MessageSource messageSource) {
@@ -66,7 +62,7 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
     }
 
     @Override
-    protected ResponseEntity<Object> handleMethodArgumentNotValid(
+    protected ResponseEntity handleMethodArgumentNotValid(
         MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
 
         if (ex.hasFieldErrors()) {
@@ -83,7 +79,7 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
 
 
     @Override
-    protected ResponseEntity<Object> handleExceptionInternal(
+    protected ResponseEntity handleExceptionInternal(
         Exception ex, @Nullable Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
 
         if (responseCommitted(ex, request)) {
@@ -102,9 +98,6 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
             }
 
             String rootCauseMessage = ExceptionUtils.getRootCauseMessage(ex);
-            if (globalIncludeStackTrace) {
-                problemDetail.setProperty("exception", ExceptionUtils.getRootCause(ex).getClass().getName());
-            }
             problemDetail.setProperty("error", rootCauseMessage.substring(rootCauseMessage.indexOf(":") + 2));
             body = problemDetail;
         }

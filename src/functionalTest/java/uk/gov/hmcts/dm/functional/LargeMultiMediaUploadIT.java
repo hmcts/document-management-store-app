@@ -3,24 +3,25 @@ package uk.gov.hmcts.dm.functional;
 import com.azure.storage.blob.specialized.BlockBlobClient;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import uk.gov.hmcts.dm.functional.blob.BlobReader;
 
 import java.io.InputStream;
-import java.util.Objects;
 
 import static org.hamcrest.Matchers.equalTo;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.springframework.http.MediaType.APPLICATION_PDF_VALUE;
 import static uk.gov.hmcts.dm.functional.V1MimeTypes.VIDEO_MPEG_VALUE;
 
 @Slf4j
 @SuppressWarnings("java:S6813") // Suppress SonarQube warning for autowired field
+@EnabledIfEnvironmentVariable(named = "TEST_URL", matches = ".*")
 public class LargeMultiMediaUploadIT extends BaseIT {
 
-    @Autowired(required = false)
+    @Autowired
     private BlobReader blobReader;
     private static final String ROLES_CONST = "roles";
+
     private static final String CITIZEN_CONST = "citizen";
     private static final String CASEWORKER_CONST = "caseworker";
 
@@ -58,7 +59,6 @@ public class LargeMultiMediaUploadIT extends BaseIT {
 
     private void streamBlobToUpload(String fileName,String mimeType,
                                     TriConsumer<InputStream, String, String> uploadFunction) {
-        assumeTrue(Objects.nonNull(blobReader));
         BlockBlobClient blockBlobClient = blobReader.retrieveBlobToProcess(fileName);
         uploadFunction.accept(blockBlobClient.openInputStream(), fileName, mimeType);
     }

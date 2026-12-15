@@ -19,16 +19,11 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 import uk.gov.hmcts.dm.FunctionalTestContextConfiguration;
 import uk.gov.hmcts.dm.StorageTestConfiguration;
 import uk.gov.hmcts.dm.config.ToggleConfiguration;
-import uk.gov.hmcts.dm.functional.DocumentMetadataPropertiesConfig.DocumentMetadata;
 import uk.gov.hmcts.reform.em.test.retry.RetryExtension;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.Files;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -53,16 +48,8 @@ public abstract class BaseIT {
     private FileUtils fileUtils = new FileUtils();
     @Value("${base-urls.dm-store}")
     private String dmStoreBaseUri;
-    @Value("${base-urls.large-docs}")
-    private String largeDocsBaseUri;
-    @Value("${large-docs.metadata.mp4-111mb.id}")
-    private String video111mbId;
-    @Value("${large-docs.metadata.mp4-52mb.id}")
-    private String video52mbId;
     @Value("${toggle.ttl}")
     private boolean toggleTtlEnabled;
-    @Value("${toggle.metadatamigration}")
-    private boolean metadataMigrationEnabled;
 
     @Value("${toggle.secureurl}")
     private boolean secureurl;
@@ -73,7 +60,6 @@ public abstract class BaseIT {
     private static final String USER_ID_CONST =  "user-id";
     private static final String USER_ROLES_CONST =  "user-roles";
     private static final String ROLES_CONST =  "roles";
-    private static final String PASSWORD = "123";
     private static final String CITIZEN = "test12@test.com";
     private static final String CITIZEN_2 = "test2@test.com";
     private static final String CASE_WORKER = "test3@test.com";
@@ -138,7 +124,6 @@ public abstract class BaseIT {
     private static final String EXE_AS_PNG = "exe_as_png.png";
     private static final String SVG_AS_PNG = "svg_as_png.png";
     private static final String XML_AS_PNG = "xml_as_png.png";
-    private static final String DROP_BOX_URL = "https://www.dropbox.com/s";
     private static final String SERVICE_AUTHORIZATION_HEADER = "serviceauthorization";
 
     @PostConstruct
@@ -147,12 +132,16 @@ public abstract class BaseIT {
     }
 
     public RequestSpecification givenUnauthenticatedRequest() {
-        return SerenityRest.given().baseUri(dmStoreBaseUri).log().all();
+        return SerenityRest.given().baseUri(dmStoreBaseUri).log().method().log().uri().log().headers();
     }
 
     public RequestSpecification givenRequest(String username, List<String> userRoles) {
 
-        RequestSpecification request = SerenityRest.given().baseUri(dmStoreBaseUri).log().all();
+        RequestSpecification request = SerenityRest.given().baseUri(dmStoreBaseUri)
+            .log().method()
+            .log().uri()
+            .log().headers();
+
         if (username != null) {
             request = request.header(SERVICE_AUTHORIZATION_HEADER, serviceToken());
             request = request.header(USER_ID_CONST, username);
@@ -174,54 +163,14 @@ public abstract class BaseIT {
 
     public RequestSpecification givenCcdCaseDisposerRequest() {
 
-        RequestSpecification request = SerenityRest.given().baseUri(dmStoreBaseUri).log().all();
+        RequestSpecification request = SerenityRest.given().baseUri(dmStoreBaseUri)
+            .log().method()
+            .log().uri()
+            .log().headers();
+        
         request = request.header(SERVICE_AUTHORIZATION_HEADER, authTokenProvider.findCcdCaseDisposerServiceToken());
 
         return request;
-    }
-
-    public RequestSpecification givenLargeFileRequest(String username, List<String> userRoles) {
-        RequestSpecification request = SerenityRest.given().baseUri(largeDocsBaseUri).log().all();
-
-        if (username != null) {
-            request = request.header(SERVICE_AUTHORIZATION_HEADER, serviceToken());
-            request = request.header(USER_ID_CONST, username);
-        }
-        if (userRoles != null) {
-            request = request.header(USER_ROLES_CONST, String.join(", ", userRoles));
-        }
-
-        return request;
-    }
-
-    public RequestSpecification givenLargeFileRequest(String username) {
-        return givenLargeFileRequest(username, null);
-    }
-
-    public RequestSpecification givenLargeFileRequest() {
-        return givenLargeFileRequest(null, null);
-    }
-
-    public RequestSpecification givenSpacedRolesRequest(String username, List<String> userRoles) {
-
-        RequestSpecification request = SerenityRest.given().baseUri(dmStoreBaseUri).log().all();
-        if (username != null) {
-            request = request.header(SERVICE_AUTHORIZATION_HEADER, serviceToken());
-            request = request.header(USER_ID_CONST, username);
-        }
-        if (userRoles != null) {
-            request = request.header(USER_ROLES_CONST, String.join(", ", userRoles));
-        }
-
-        return request;
-    }
-
-    public RequestSpecification givenSpacedRolesRequest(String username) {
-        return givenSpacedRolesRequest(username, null);
-    }
-
-    public RequestSpecification givenSpacedRolesRequest() {
-        return givenSpacedRolesRequest(null, null);
     }
 
     public RequestSpecification givenRangeRequest(long start, long end, String username, List<String> userRoles) {
@@ -246,46 +195,13 @@ public abstract class BaseIT {
 
     public RequestSpecification givenS2SRequest() {
         return SerenityRest.given().baseUri(dmStoreBaseUri)
-            .log().all()
+            .log().method().log().uri().log().headers()
             .header(SERVICE_AUTHORIZATION_HEADER, serviceToken())
             .header("cache-control", "no-cache");
     }
 
     public File file(Object fileName) {
-        try {
-            return fileUtils.getResourceFile(FILES_FOLDER + fileName);
-        } catch (Exception e) {
-            e.printStackTrace();
-            throw e;
-        }
-
-    }
-
-    public File largeFile(String doc, String metadataKey) throws IOException {
-
-
-        DocumentMetadata metadata = metadataPropertiesConfig.getMetadata().get(metadataKey);
-        String name = metadata.getDocumentName();
-        String extension = metadata.getExtension();
-        File tmpFile = File.createTempFile(name, "." + extension);
-
-        try (
-            OutputStream outputStream = new FileOutputStream(tmpFile);
-
-            final InputStream inputStream = givenLargeFileRequest(CITIZEN,
-                new ArrayList<>(List.of(CASE_WORKER_ROLE_PROBATE)))
-                .get(doc)
-                .getBody()
-                .asInputStream()) {
-            outputStream.write(inputStream.readAllBytes());
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-        return tmpFile;
-    }
-
-    public String authToken(Object username) {
-        return authTokenProvider.getTokens((String) username, PASSWORD).getUserToken();
+        return fileUtils.getResourceFile(FILES_FOLDER + fileName);
     }
 
     public String userId(String token) {
@@ -471,40 +387,12 @@ public abstract class BaseIT {
         this.dmStoreBaseUri = dmStoreBaseUri;
     }
 
-    public String getLargeDocsBaseUri() {
-        return largeDocsBaseUri;
-    }
-
-    public void setLargeDocsBaseUri(String largeDocsBaseUri) {
-        this.largeDocsBaseUri = largeDocsBaseUri;
-    }
-
-    public String getVideo111mbId() {
-        return video111mbId;
-    }
-
-    public void setVideo111mbId(String video111mbId) {
-        this.video111mbId = video111mbId;
-    }
-
-    public String getVideo52mbId() {
-        return video52mbId;
-    }
-
-    public void setVideo52mbId(String video52mbId) {
-        this.video52mbId = video52mbId;
-    }
-
     public boolean getToggleTtlEnabled() {
         return toggleTtlEnabled;
     }
 
     public void setToggleTtlEnabled(boolean toggleTtlEnabled) {
         this.toggleTtlEnabled = toggleTtlEnabled;
-    }
-
-    public boolean getMetadataMigrationEnabled() {
-        return metadataMigrationEnabled;
     }
 
     public String getCitizen() {
@@ -761,9 +649,5 @@ public abstract class BaseIT {
 
     public final String getXmlAsPng() {
         return XML_AS_PNG;
-    }
-
-    public boolean isDropBoxFile() {
-        return DROP_BOX_URL.equals(largeDocsBaseUri);
     }
 }

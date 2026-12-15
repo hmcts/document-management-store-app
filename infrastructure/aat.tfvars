@@ -1,12 +1,6 @@
 java_opts = ""
 
 ////////////////////////////////////////////////
-// Endpoints
-////////////////////////////////////////////////
-#idam_api_url = "https://preprod-idamapi.reform.hmcts.net:3511"
-idam_api_url = "https://idam-api.aat.platform.hmcts.net"
-
-////////////////////////////////////////////////
 // Logging
 ////////////////////////////////////////////////
 json_console_pretty_print = "false"
@@ -19,8 +13,6 @@ show_sql                  = "false"
 ////////////////////////////////////////////////
 // Toggle Features
 ////////////////////////////////////////////////
-enable_idam_healthcheck             = "false"
-enable_metadata_search              = "true"
 enable_document_and_metadata_upload = "false"
 enable_folder_api                   = "true"
 enable_ttl                          = "false"
@@ -34,4 +26,4 @@ max_file_size_in_mb = "100"
 
 //v15 Flexiserver DB
 pgsql_sku        = "MO_Standard_E4ds_v4"
-pgsql_storage_mb = "262144"
+pgsql_storage_mb = "524288"

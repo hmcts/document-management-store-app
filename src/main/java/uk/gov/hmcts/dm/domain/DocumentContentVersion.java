@@ -1,23 +1,20 @@
 package uk.gov.hmcts.dm.domain;
 
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToOne;
 import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
 import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.GenericGenerator;
+import org.hibernate.annotations.UuidGenerator;
 import org.springframework.data.annotation.CreatedBy;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -34,13 +31,14 @@ import static uk.gov.hmcts.dm.service.SecurityUtilService.sanitizedSetFrom;
 
 @Entity
 @NoArgsConstructor
+@AllArgsConstructor
 @Builder
 @EntityListeners(AuditingEntityListener.class)
 public class DocumentContentVersion implements RolesAware {
 
     @Id
-    @GeneratedValue(generator = "uuid2")
-    @GenericGenerator(name = "uuid2", strategy = "uuid2")
+    @GeneratedValue
+    @UuidGenerator
     @Getter
     @Setter
     private UUID id;
@@ -48,6 +46,11 @@ public class DocumentContentVersion implements RolesAware {
     @Getter
     @Setter
     private String mimeType;
+
+    @Getter
+    @Setter
+    @Column(name = "mime_type_updated")
+    private boolean mimeTypeUpdated;
 
     @Getter
     private String originalDocumentName;
@@ -64,15 +67,6 @@ public class DocumentContentVersion implements RolesAware {
     @CreatedDate
     @Temporal(TemporalType.TIMESTAMP)
     private Date createdOn;
-
-    /**
-     * We will use {@link DocumentContentVersion#contentUri} instead.
-     //     * @deprecated To be removed when we will migrate to AzureBlobStore.
-     */
-    @OneToOne(cascade = CascadeType.ALL, mappedBy = "documentContentVersion", fetch = FetchType.LAZY)
-    @Getter
-    @JoinColumn(name = "document_content_version_id")
-    private DocumentContent documentContent;
 
     @ManyToOne
     @Getter
@@ -94,6 +88,7 @@ public class DocumentContentVersion implements RolesAware {
     @Column(name = "content_checksum")
     private String contentChecksum;
 
+
     public DocumentContentVersion(StoredDocument item,
                                   MultipartFile file,
                                   String userId) {
@@ -104,28 +99,20 @@ public class DocumentContentVersion implements RolesAware {
         this.setCreatedBy(userId);
     }
 
-    public DocumentContentVersion(UUID id,
-                                  String mimeType,
-                                  String originalDocumentName,
-                                  String createdBy,
-                                  String createdByService,
-                                  Date createdOn,
-                                  DocumentContent documentContent,
-                                  StoredDocument storedDocument,
-                                  Long size,
-                                  String contentUri,
-                                  String contentChecksum) {
-        this.id = id;
-        this.mimeType = mimeType;
-        setOriginalDocumentName(originalDocumentName);
-        this.createdBy = createdBy;
-        setCreatedOn(createdOn);
-        setCreatedByService(createdByService);
+    public DocumentContentVersion(
+        StoredDocument storedDocument,
+        MultipartFile file,
+        String userId,
+        String detectedMimeType
+    ) {
+        this.mimeType = detectedMimeType;
+        this.mimeTypeUpdated = true;
+        setOriginalDocumentName(file.getOriginalFilename());
+        this.size = file.getSize();
         this.storedDocument = storedDocument;
-        this.size = size;
-        this.contentUri = contentUri;
-        this.contentChecksum = contentChecksum;
+        this.setCreatedBy(userId);
     }
+
 
     public Date getCreatedOn() {
         return (createdOn == null) ? null : new Date(createdOn.getTime());

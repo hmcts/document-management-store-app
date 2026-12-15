@@ -59,9 +59,6 @@ variable "java_opts" {
 ////////////////////////////////////////////////
 // Endpoints
 ////////////////////////////////////////////////
-variable "idam_api_url" {
-  default = "http://betaDevBccidamAppLB.reform.hmcts.net:80"
-}
 
 variable "s2s_url" {
   default = "rpe-service-auth-provider"
@@ -106,13 +103,6 @@ variable "show_sql" {
 ////////////////////////////////////////////////
 // Toggle Features
 ////////////////////////////////////////////////
-variable "enable_idam_healthcheck" {
-  default = "false"
-}
-
-variable "enable_metadata_search" {
-  default = "true"
-}
 
 variable "enable_document_and_metadata_upload" {
   default = "true"
@@ -127,10 +117,6 @@ variable "enable_ttl" {
 }
 
 variable "enable_thumbnail" {
-  default = "true"
-}
-
-variable "enable_testing" {
   default = "true"
 }
 
@@ -181,4 +167,10 @@ variable "email_address_key" {
   description = "Email address key in azure Key Vault."
   type        = string
   default     = "db-alert-monitoring-email-address"
+}
+
+variable "auto_grow_enabled" {
+  type        = bool
+  default     = false
+  description = "Specifies whether the storage auto grow for PostgreSQL Flexible Server is enabled. Defaults to false."
 }

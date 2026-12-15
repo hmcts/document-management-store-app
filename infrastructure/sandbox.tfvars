@@ -1,11 +1,6 @@
 java_opts = ""
 
 ////////////////////////////////////////////////
-// Endpoints
-////////////////////////////////////////////////
-idam_api_url = "http://betaDevBccidamAppLB.reform.hmcts.net:80"
-
-////////////////////////////////////////////////
 // Logging
 ////////////////////////////////////////////////
 json_console_pretty_print = "false"
@@ -18,8 +13,6 @@ show_sql                  = "true"
 ////////////////////////////////////////////////
 // Toggle Features
 ////////////////////////////////////////////////
-enable_idam_healthcheck             = "false"
-enable_metadata_search              = "true"
 enable_document_and_metadata_upload = "true"
 enable_folder_api                   = "true"
 enable_ttl                          = "false"
