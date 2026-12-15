@@ -6,8 +6,7 @@ import au.com.dius.pact.provider.junitsupport.IgnoreNoPactsToVerify;
 import au.com.dius.pact.provider.junitsupport.Provider;
 import au.com.dius.pact.provider.junitsupport.State;
 import au.com.dius.pact.provider.junitsupport.loader.PactBroker;
-import au.com.dius.pact.provider.junitsupport.loader.PactBrokerConsumerVersionSelectors;
-import au.com.dius.pact.provider.junitsupport.loader.SelectorBuilder;
+import au.com.dius.pact.provider.junitsupport.loader.VersionSelector;
 import au.com.dius.pact.provider.spring.spring7.Spring7MockMvcTestTarget;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestTemplate;
@@ -93,7 +92,10 @@ import static org.mockito.Mockito.when;
 )
 @PactBroker(
     url = "${PACT_BROKER_FULL_URL:http://localhost:80}",
-    providerBranch = "${pact.provider.branch}"
+    providerBranch = "${pact.provider.branch}",
+    consumerVersionSelectors = {
+        @VersionSelector(tag = "master")
+    }
 )
 @IgnoreNoPactsToVerify
 @Provider("em_dm_store")
@@ -131,14 +133,6 @@ public class StoredDocumentProviderTest {
 
     @MockitoBean
     PasswordVerifier passwordVerifier;
-
-    @PactBrokerConsumerVersionSelectors
-    public static SelectorBuilder consumerVersionSelectors() {
-        return new SelectorBuilder()
-            .matchingBranch()
-            .mainBranch()
-            .deployedOrReleased();
-    }
 
     @TestTemplate
     @ExtendWith(PactVerificationInvocationContextProvider.class)
