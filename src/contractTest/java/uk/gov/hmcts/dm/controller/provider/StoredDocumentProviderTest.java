@@ -8,17 +8,14 @@ import au.com.dius.pact.provider.junitsupport.State;
 import au.com.dius.pact.provider.junitsupport.loader.PactBroker;
 import au.com.dius.pact.provider.junitsupport.loader.PactBrokerConsumerVersionSelectors;
 import au.com.dius.pact.provider.junitsupport.loader.SelectorBuilder;
-import au.com.dius.pact.provider.spring.spring6.Spring6MockMvcTestTarget;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import au.com.dius.pact.provider.spring.spring7.Spring7MockMvcTestTarget;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestTemplate;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.security.oauth2.client.OAuth2ClientAutoConfiguration;
-import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
@@ -26,20 +23,21 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.hateoas.MediaTypes;
 import org.springframework.hateoas.mediatype.MessageResolver;
 import org.springframework.hateoas.mediatype.hal.CurieProvider;
-import org.springframework.hateoas.mediatype.hal.Jackson2HalModule;
+import org.springframework.hateoas.mediatype.hal.HalJacksonModule;
 import org.springframework.hateoas.server.core.AnnotationLinkRelationProvider;
 import org.springframework.hateoas.server.core.DefaultLinkRelationProvider;
 import org.springframework.hateoas.server.core.DelegatingLinkRelationProvider;
 import org.springframework.http.MediaType;
-import org.springframework.http.converter.HttpMessageConverter;
-import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.HttpMessageConverters;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 import uk.gov.hmcts.dm.commandobject.UploadDocumentsCommand;
 import uk.gov.hmcts.dm.config.ToggleConfiguration;
 import uk.gov.hmcts.dm.config.WebConfig;
@@ -55,13 +53,13 @@ import uk.gov.hmcts.dm.service.AuditedStoredDocumentOperationsService;
 import uk.gov.hmcts.dm.service.DocumentContentVersionService;
 import uk.gov.hmcts.dm.service.FileContentVerifier;
 import uk.gov.hmcts.dm.service.FileSizeVerifier;
+import uk.gov.hmcts.dm.service.FileVerificationResult;
 import uk.gov.hmcts.dm.service.PasswordVerifier;
 import uk.gov.hmcts.dm.service.ScheduledTaskRunner;
 import uk.gov.hmcts.dm.service.SearchService;
 
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -82,7 +80,7 @@ import static org.mockito.Mockito.when;
         StoredDocumentUpdateController.class,
         StoredDocumentDeleteController.class
     },
-    excludeAutoConfiguration = {SecurityAutoConfiguration.class, OAuth2ClientAutoConfiguration.class},
+    excludeAutoConfiguration = SecurityAutoConfiguration.class,
     excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, value = WebConfig.class)
 )
 @PactBroker(
@@ -146,47 +144,42 @@ public class StoredDocumentProviderTest {
     void before(PactVerificationContext context) {
         System.getProperties().setProperty("pact.verifier.publishResults", "true");
         if (context != null) {
-            context.setTarget(new Spring6MockMvcTestTarget(mockMvc));
+            context.setTarget(new Spring7MockMvcTestTarget(mockMvc));
         }
     }
 
     @TestConfiguration
     static class TestConfig {
-        @Primary
         @Bean
-        public Jackson2ObjectMapperBuilder jackson2ObjectMapperBuilder() {
-            Jackson2ObjectMapperBuilder builder = new Jackson2ObjectMapperBuilder();
-            builder.indentOutput(true);
-            builder.modules(new Jackson2HalModule());
-            return builder;
+        @Primary
+        public JsonMapper jsonMapper() {
+            return JsonMapper.builder()
+                .configureForJackson2()
+                .addModule(new HalJacksonModule())
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .defaultDateFormat(new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ"))
+                .handlerInstantiator(new HalJacksonModule.HalHandlerInstantiator(
+                    new DelegatingLinkRelationProvider(
+                        new AnnotationLinkRelationProvider(),
+                        new DefaultLinkRelationProvider()),
+                    CurieProvider.NONE,
+                    MessageResolver.DEFAULTS_ONLY))
+                .build();
         }
 
         @Bean
-        @Primary
-        public ObjectMapper objectMapper(Jackson2ObjectMapperBuilder builder) {
-            ObjectMapper objectMapper = builder.build();
-            objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-            objectMapper.setDateFormat(new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ"));
-            objectMapper.setHandlerInstantiator(new Jackson2HalModule.HalHandlerInstantiator(
-                new DelegatingLinkRelationProvider(
-                    new AnnotationLinkRelationProvider(),
-                    new DefaultLinkRelationProvider()),
-                CurieProvider.NONE,
-                MessageResolver.DEFAULTS_ONLY));
-            return objectMapper;
-        }
-
-        @Bean
-        public WebMvcConfigurer webMvcConfigurer(ObjectMapper objectMapper) {
+        public WebMvcConfigurer webMvcConfigurer(JsonMapper jsonMapper) {
             return new WebMvcConfigurer() {
                 @Override
-                public void configureMessageConverters(List<HttpMessageConverter<?>> converters) {
-                    MappingJackson2HttpMessageConverter halConverter =
-                        new MappingJackson2HttpMessageConverter(objectMapper);
-                    halConverter.setSupportedMediaTypes(Arrays.asList(
-                        MediaType.APPLICATION_JSON,
-                        MediaTypes.HAL_JSON));
-                    converters.add(0, halConverter);
+                public void configureMessageConverters(HttpMessageConverters.ServerBuilder builder) {
+                    builder.configureMessageConvertersList(converters -> {
+                        JacksonJsonHttpMessageConverter halConverter =
+                            new JacksonJsonHttpMessageConverter(jsonMapper);
+                        halConverter.setSupportedMediaTypes(List.of(
+                            MediaType.APPLICATION_JSON,
+                            MediaTypes.HAL_JSON));
+                        converters.add(0, halConverter);
+                    });
                 }
             };
         }
@@ -238,7 +231,8 @@ public class StoredDocumentProviderTest {
 
     @State("documents can be uploaded")
     public void documentsCanBeUploaded() {
-        lenient().when(fileContentVerifier.verifyContentType(any(MultipartFile.class))).thenReturn(true);
+        lenient().when(fileContentVerifier.verifyContentType(any(MultipartFile.class)))
+            .thenReturn(new FileVerificationResult(true, "application/pdf"));
         lenient().when(fileSizeVerifier.verifyFileSize(any(MultipartFile.class))).thenReturn(true);
         lenient().when(fileSizeVerifier.verifyMinFileSize(any(MultipartFile.class))).thenReturn(true);
         lenient().when(passwordVerifier.isNotPasswordProtected(any(MultipartFile.class))).thenReturn(true);
@@ -270,7 +264,7 @@ public class StoredDocumentProviderTest {
         version.setStoredDocument(storedDocument);
 
         lenient().when(auditedStoredDocumentOperationsService
-                .createStoredDocuments(any(UploadDocumentsCommand.class)))
+                .createStoredDocuments(any(UploadDocumentsCommand.class), any()))
             .thenReturn(List.of(storedDocument));
     }
 
