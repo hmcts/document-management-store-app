@@ -8,7 +8,7 @@ import au.com.dius.pact.provider.junitsupport.State;
 import au.com.dius.pact.provider.junitsupport.loader.PactBroker;
 import au.com.dius.pact.provider.junitsupport.loader.PactBrokerConsumerVersionSelectors;
 import au.com.dius.pact.provider.junitsupport.loader.SelectorBuilder;
-import au.com.dius.pact.provider.spring.junit5.MockMvcTestTarget;
+import au.com.dius.pact.provider.spring.spring6.Spring6MockMvcTestTarget;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,7 +27,9 @@ import org.springframework.hateoas.MediaTypes;
 import org.springframework.hateoas.mediatype.MessageResolver;
 import org.springframework.hateoas.mediatype.hal.CurieProvider;
 import org.springframework.hateoas.mediatype.hal.Jackson2HalModule;
+import org.springframework.hateoas.server.core.AnnotationLinkRelationProvider;
 import org.springframework.hateoas.server.core.DefaultLinkRelationProvider;
+import org.springframework.hateoas.server.core.DelegatingLinkRelationProvider;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
@@ -36,7 +38,9 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import uk.gov.hmcts.dm.commandobject.UploadDocumentsCommand;
 import uk.gov.hmcts.dm.config.ToggleConfiguration;
 import uk.gov.hmcts.dm.config.WebConfig;
 import uk.gov.hmcts.dm.controller.StoredDocumentController;
@@ -49,6 +53,9 @@ import uk.gov.hmcts.dm.security.Classifications;
 import uk.gov.hmcts.dm.service.AuditedDocumentContentVersionOperationsService;
 import uk.gov.hmcts.dm.service.AuditedStoredDocumentOperationsService;
 import uk.gov.hmcts.dm.service.DocumentContentVersionService;
+import uk.gov.hmcts.dm.service.FileContentVerifier;
+import uk.gov.hmcts.dm.service.FileSizeVerifier;
+import uk.gov.hmcts.dm.service.PasswordVerifier;
 import uk.gov.hmcts.dm.service.ScheduledTaskRunner;
 import uk.gov.hmcts.dm.service.SearchService;
 
@@ -62,8 +69,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(SpringExtension.class)
@@ -108,6 +117,15 @@ public class StoredDocumentProviderTest {
     @MockitoBean
     SearchService searchService;
 
+    @MockitoBean
+    FileContentVerifier fileContentVerifier;
+
+    @MockitoBean
+    FileSizeVerifier fileSizeVerifier;
+
+    @MockitoBean
+    PasswordVerifier passwordVerifier;
+
     @PactBrokerConsumerVersionSelectors
     public static SelectorBuilder consumerVersionSelectors() {
         return new SelectorBuilder()
@@ -128,7 +146,7 @@ public class StoredDocumentProviderTest {
     void before(PactVerificationContext context) {
         System.getProperties().setProperty("pact.verifier.publishResults", "true");
         if (context != null) {
-            context.setTarget(new MockMvcTestTarget(mockMvc));
+            context.setTarget(new Spring6MockMvcTestTarget(mockMvc));
         }
     }
 
@@ -150,7 +168,9 @@ public class StoredDocumentProviderTest {
             objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
             objectMapper.setDateFormat(new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ"));
             objectMapper.setHandlerInstantiator(new Jackson2HalModule.HalHandlerInstantiator(
-                new DefaultLinkRelationProvider(),
+                new DelegatingLinkRelationProvider(
+                    new AnnotationLinkRelationProvider(),
+                    new DefaultLinkRelationProvider()),
                 CurieProvider.NONE,
                 MessageResolver.DEFAULTS_ONLY));
             return objectMapper;
@@ -214,6 +234,44 @@ public class StoredDocumentProviderTest {
         UUID documentId = UUID.randomUUID();
         doNothing().when(auditedStoredDocumentOperationsService).deleteStoredDocument(documentId, true);
         return Map.of("documentId", documentId);
+    }
+
+    @State("documents can be uploaded")
+    public void documentsCanBeUploaded() {
+        lenient().when(fileContentVerifier.verifyContentType(any(MultipartFile.class))).thenReturn(true);
+        lenient().when(fileSizeVerifier.verifyFileSize(any(MultipartFile.class))).thenReturn(true);
+        lenient().when(fileSizeVerifier.verifyMinFileSize(any(MultipartFile.class))).thenReturn(true);
+        lenient().when(passwordVerifier.isNotPasswordProtected(any(MultipartFile.class))).thenReturn(true);
+
+        UUID documentId = UUID.fromString("3b33c9c3-17f3-49ea-8423-9bb1a81ffde5");
+        DocumentContentVersion version = DocumentContentVersion.builder()
+            .id(UUID.randomUUID())
+            .mimeType("application/pdf")
+            .originalDocumentName("hearing-note.pdf")
+            .size(21L)
+            .createdBy("22cb52eb-9490-42ce-837b-58b81702855a")
+            .createdOn(new Date())
+            .build();
+
+        StoredDocument storedDocument = StoredDocument.builder()
+            .id(documentId)
+            .classification(Classifications.PUBLIC)
+            .createdBy(version.getCreatedBy())
+            .createdOn(version.getCreatedOn())
+            .lastModifiedBy(version.getCreatedBy())
+            .modifiedOn(new Date())
+            .documentContentVersions(List.of(version))
+            .metadata(Map.of(
+                "case_type_id", "Asylum",
+                "jurisdiction", "IA"
+            ))
+            .roles(Set.of("citizen"))
+            .build();
+        version.setStoredDocument(storedDocument);
+
+        lenient().when(auditedStoredDocumentOperationsService
+                .createStoredDocuments(any(UploadDocumentsCommand.class)))
+            .thenReturn(List.of(storedDocument));
     }
 
     @State({"I have existing document"})
